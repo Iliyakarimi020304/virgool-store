@@ -1,4 +1,9 @@
 <x-layouts::app :title="__('Dashboard')">
+    @can('manage-store')
+        <div class="mb-6">
+            <a class="inline-flex items-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-medium text-white hover:bg-neutral-700" href="{{ route('admin.products.index') }}">مدیریت محصولات فروشگاه</a>
+        </div>
+    @endcan
     <div class="flex h-full w-full flex-1 flex-col gap-4 rounded-xl">
         <div class="grid auto-rows-min gap-4 md:grid-cols-3">
             <div class="relative aspect-video overflow-hidden rounded-xl border border-neutral-200 dark:border-neutral-700">
