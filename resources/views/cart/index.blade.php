@@ -92,6 +92,11 @@
                     <h2>خلاصه سبد خرید</h2>
                     <div><span>جمع کالاهای موجود</span><strong>{{ number_format($subtotal) }} تومان</strong></div>
                     <p>هزینه ارسال و پرداخت در مرحله سفارش محاسبه می‌شود. افزودن کالا به سبد، موجودی را رزرو نمی‌کند.</p>
+                    @if ($canCheckout)
+                        <a class="cart-checkout" href="{{ route('checkout.create') }}">ادامه برای ثبت سفارش</a>
+                    @else
+                        <p class="cart-message-error">برای ادامه، تعداد و موجودی کالاها را در سبد بررسی کن.</p>
+                    @endif
                 </aside>
             </div>
         @endif

@@ -54,11 +54,17 @@ class CartController extends Controller
             ];
         }
 
+        if ($cart !== $normalizedCart) {
+            $request->session()->forget('checkout_prices');
+        }
+
         $request->session()->put('cart', $normalizedCart);
+        $canCheckout = $items !== [] && collect($items)->every(fn (array $item): bool => $item['isPurchasable']);
 
         return view('cart.index', [
             'items' => $items,
             'subtotal' => $subtotal,
+            'canCheckout' => $canCheckout,
         ]);
     }
 
@@ -91,6 +97,7 @@ class CartController extends Controller
 
         $cart[$variant->id] = $newQuantity;
         $request->session()->put('cart', $cart);
+        $request->session()->forget('checkout_prices');
 
         return redirect()->route('cart.index')->with('cart_status', 'محصول به سبد خرید اضافه شد.');
     }
@@ -120,6 +127,7 @@ class CartController extends Controller
 
         $cart[$variantId] = (int) $validated['quantity'];
         $request->session()->put('cart', $cart);
+        $request->session()->forget('checkout_prices');
 
         return redirect()->route('cart.index')->with('cart_status', 'تعداد محصول به‌روزرسانی شد.');
     }
@@ -130,6 +138,7 @@ class CartController extends Controller
         $cart = is_array($cart) ? $cart : [];
         unset($cart[$variantId]);
         $request->session()->put('cart', $cart);
+        $request->session()->forget('checkout_prices');
 
         return redirect()->route('cart.index')->with('cart_status', 'محصول از سبد خرید حذف شد.');
     }
