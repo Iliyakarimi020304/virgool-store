@@ -2,13 +2,16 @@
 
 namespace App\Providers;
 
+use App\Models\Category;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\View\View;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -26,7 +29,21 @@ class AppServiceProvider extends ServiceProvider
     public function boot(): void
     {
         $this->configureDefaults();
-        Gate::define('manage-store', fn (User $user): bool => $user->is_admin);
+        Gate::define('manage-store', fn (User $user): bool => $user->is_admin === true);
+
+        view()->composer('components.store-header', function (View $view): void {
+            $categories = Category::query()
+                ->with('children')
+                ->whereNull('parent_id')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get();
+
+            $view->with([
+                'storeCategories' => $categories,
+                'storeCategoryGroups' => $this->groupStoreCategories($categories),
+            ]);
+        });
     }
 
     /**
@@ -49,5 +66,16 @@ class AppServiceProvider extends ServiceProvider
                 ->uncompromised()
             : null,
         );
+    }
+
+    /**
+     * @param  Collection<int, Category>  $categories
+     * @return Collection<string, Collection<int, Category>>
+     */
+    private function groupStoreCategories(Collection $categories): Collection
+    {
+        return $categories->mapWithKeys(fn (Category $category): array => [
+            $category->name => $category->children,
+        ]);
     }
 }

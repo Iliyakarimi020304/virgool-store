@@ -1,9 +1,11 @@
 <?php
 
+use App\Models\Category;
 use App\Models\Product;
 use App\Models\ProductVariant;
 use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Storage;
@@ -23,6 +25,22 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
     use WithFileUploads;
 
     public bool $showForm = false;
+
+    public bool $showCategoryForm = false;
+
+    public ?int $editingCategoryId = null;
+
+    public string $categoryName = '';
+
+    public ?int $parentCategoryId = null;
+
+    public int $categorySortOrder = 0;
+
+    public bool $editingCategoryHasChildren = false;
+
+    public ?\Livewire\Features\SupportFileUploads\TemporaryUploadedFile $categoryImageUpload = null;
+
+    public ?string $existingCategoryImageUrl = null;
 
     public ?int $editingProductId = null;
 
@@ -55,6 +73,31 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
     }
 
     #[Computed]
+    public function categories(): \Illuminate\Database\Eloquent\Collection
+    {
+        Gate::authorize('manage-store');
+
+        return Category::query()
+            ->with('children')
+            ->whereNull('parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+    }
+
+    #[Computed]
+    public function categoryParentOptions(): \Illuminate\Database\Eloquent\Collection
+    {
+        Gate::authorize('manage-store');
+
+        return Category::query()
+            ->whereNull('parent_id')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+    }
+
+    #[Computed]
     public function products(): LengthAwarePaginator
     {
         return Product::query()
@@ -69,6 +112,171 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
         $this->resetEditor();
         $this->variants = [$this->newVariant()];
         $this->showForm = true;
+    }
+
+    public function startCreatingCategory(): void
+    {
+        Gate::authorize('manage-store');
+        $this->editingCategoryId = null;
+        $this->categoryName = '';
+        $this->parentCategoryId = null;
+        $this->categorySortOrder = (int) Category::query()->whereNull('parent_id')->max('sort_order') + 1;
+        $this->editingCategoryHasChildren = false;
+        $this->categoryImageUpload = null;
+        $this->existingCategoryImageUrl = null;
+        $this->showCategoryForm = true;
+        $this->resetValidation();
+    }
+
+    public function editCategory(int $categoryId): void
+    {
+        Gate::authorize('manage-store');
+
+        $category = Category::query()->findOrFail($categoryId);
+        $this->editingCategoryId = $category->id;
+        $this->categoryName = $category->name;
+        $this->parentCategoryId = $category->parent_id;
+        $this->categorySortOrder = $category->sort_order;
+        $this->editingCategoryHasChildren = $category->children()->exists();
+        $this->categoryImageUpload = null;
+        $this->existingCategoryImageUrl = $category->imageUrl();
+        $this->showCategoryForm = true;
+        $this->resetValidation();
+    }
+
+    public function updatedParentCategoryId(): void
+    {
+        Gate::authorize('manage-store');
+
+        $this->categorySortOrder = (int) Category::query()
+            ->where('parent_id', $this->parentCategoryId)
+            ->max('sort_order') + 1;
+    }
+
+    public function saveCategory(): void
+    {
+        Gate::authorize('manage-store');
+        $this->categoryName = Str::squish($this->categoryName);
+
+        $nameRule = Rule::unique('categories', 'name');
+
+        if ($this->editingCategoryId !== null) {
+            $nameRule->ignore($this->editingCategoryId);
+        }
+
+        $categoryHasChildren = $this->editingCategoryId !== null
+            && Category::query()->where('parent_id', $this->editingCategoryId)->exists();
+        $allowedParentIds = $categoryHasChildren
+            ? []
+            : Category::query()
+                ->whereNull('parent_id')
+                ->when($this->editingCategoryId !== null, fn (Builder $query): Builder => $query->whereKeyNot($this->editingCategoryId))
+                ->pluck('id')
+                ->all();
+
+        $validated = $this->validate([
+            'categoryName' => ['required', 'string', 'max:100', $nameRule],
+            'parentCategoryId' => ['nullable', 'integer', Rule::in($allowedParentIds)],
+            'categorySortOrder' => ['required', 'integer', 'min:0', 'max:32767'],
+            'categoryImageUpload' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:10240', 'dimensions:max_width=4000,max_height=4000'],
+        ], [
+            'categoryName.required' => 'نام دسته‌بندی را وارد کن.',
+            'categoryName.max' => 'نام دسته‌بندی نباید بیشتر از ۱۰۰ نویسه باشد.',
+            'categoryName.unique' => 'این دسته‌بندی از قبل وجود دارد.',
+            'parentCategoryId.in' => 'دسته مادر انتخاب‌شده معتبر نیست.',
+            'categorySortOrder.required' => 'ترتیب نمایش را وارد کن.',
+            'categorySortOrder.min' => 'ترتیب نمایش نمی‌تواند منفی باشد.',
+            'categorySortOrder.max' => 'ترتیب نمایش باید کمتر از ۳۲۷۶۸ باشد.',
+        ]);
+
+        $category = $this->editingCategoryId === null
+            ? new Category
+            : Category::query()->findOrFail($this->editingCategoryId);
+        $oldName = $category->exists ? $category->name : null;
+        $oldImagePath = $category->image_path;
+        $newImagePath = $this->categoryImageUpload?->store('categories', 'public');
+
+        try {
+            DB::transaction(function () use ($category, $oldName, $newImagePath, $validated): void {
+                $category->name = $validated['categoryName'];
+                $category->parent_id = $validated['parentCategoryId'] ?? null;
+                $category->sort_order = $validated['categorySortOrder'];
+
+                if ($newImagePath !== null) {
+                    $category->image_path = $newImagePath;
+                }
+
+                $category->save();
+
+                if ($oldName !== null && $oldName !== $category->name) {
+                    Product::query()->where('category', $oldName)->update(['category' => $category->name]);
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($newImagePath !== null) {
+                Storage::disk('public')->delete($newImagePath);
+            }
+
+            throw $exception;
+        }
+
+        if ($newImagePath !== null && $oldImagePath !== null) {
+            Storage::disk('public')->delete($oldImagePath);
+        }
+
+        $this->showCategoryForm = false;
+        $this->editingCategoryId = null;
+        $this->categoryName = '';
+        $this->parentCategoryId = null;
+        $this->categorySortOrder = 0;
+        $this->editingCategoryHasChildren = false;
+        $this->categoryImageUpload = null;
+        $this->existingCategoryImageUrl = null;
+        unset($this->categories, $this->categoryParentOptions, $this->products);
+        Flux::toast(variant: 'success', text: 'دسته‌بندی ذخیره شد.');
+    }
+
+    public function cancelCategoryEditing(): void
+    {
+        Gate::authorize('manage-store');
+        $this->showCategoryForm = false;
+        $this->editingCategoryId = null;
+        $this->categoryName = '';
+        $this->parentCategoryId = null;
+        $this->categorySortOrder = 0;
+        $this->editingCategoryHasChildren = false;
+        $this->categoryImageUpload = null;
+        $this->existingCategoryImageUrl = null;
+        $this->resetValidation();
+    }
+
+    public function deleteCategory(int $categoryId): void
+    {
+        Gate::authorize('manage-store');
+
+        $category = Category::query()->findOrFail($categoryId);
+
+        if ($category->children()->exists()) {
+            Flux::toast(variant: 'danger', text: 'ابتدا زیردسته‌ها را به دسته دیگری منتقل کن.');
+
+            return;
+        }
+
+        if (Product::query()->where('category', $category->name)->exists()) {
+            Flux::toast(variant: 'danger', text: 'ابتدا محصولات این دسته‌بندی را به دسته دیگری منتقل کن.');
+
+            return;
+        }
+
+        $imagePath = $category->image_path;
+        $category->delete();
+
+        if ($imagePath !== null) {
+            Storage::disk('public')->delete($imagePath);
+        }
+
+        unset($this->categories, $this->categoryParentOptions);
+        Flux::toast(variant: 'success', text: 'دسته‌بندی حذف شد.');
     }
 
     public function editProduct(int $productId): void
@@ -134,7 +342,7 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
         $rules = [
             'name' => ['required', 'string', 'max:255'],
             'slug' => ['required', 'string', 'alpha_dash', 'max:255', $slugRule],
-            'category' => ['required', Rule::in(['رویه', 'بافت', 'پیراهن', 'شلوار'])],
+            'category' => ['required', Rule::exists('categories', 'name')],
             'description' => ['required', 'string', 'max:5000'],
             'priceToman' => ['required', 'integer', 'min:1'],
             'imageUrl' => ['nullable', 'url', 'max:2048'],
@@ -169,6 +377,7 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
             'slug.required' => 'شناسه انگلیسی محصول را وارد کن.',
             'slug.unique' => 'این شناسه قبلاً استفاده شده است.',
             'category.required' => 'دسته‌بندی محصول را انتخاب کن.',
+            'category.exists' => 'دسته‌بندی انتخاب‌شده دیگر وجود ندارد.',
             'description.required' => 'توضیحات محصول را وارد کن.',
             'priceToman.required' => 'قیمت را به تومان وارد کن.',
             'imageUploads.max' => 'هر محصول حداکثر می‌تواند ۲۰ تصویر داشته باشد.',
@@ -251,10 +460,16 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
 
                 $savedVariantIds = [];
 
-                foreach ($validated['variants'] as $variantData) {
+                foreach ($validated['variants'] as $variantIndex => $variantData) {
                     $variant = isset($variantData['id'])
-                        ? $product->variants()->findOrFail($variantData['id'])
+                        ? $product->variants()->lockForUpdate()->findOrFail($variantData['id'])
                         : new ProductVariant;
+
+                    if ($variantData['stock_quantity'] < $variant->reserved_quantity) {
+                        throw ValidationException::withMessages([
+                            "variants.{$variantIndex}.stock_quantity" => 'موجودی کل نمی‌تواند از تعداد رزروشده کمتر باشد.',
+                        ]);
+                    }
 
                     $variant->fill([
                         'sku' => $variantData['sku'],
@@ -265,6 +480,17 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
                     ]);
                     $product->variants()->save($variant);
                     $savedVariantIds[] = $variant->id;
+                }
+
+                $variantsWithReservations = $product->variants()
+                    ->where('reserved_quantity', '>', 0)
+                    ->whereNotIn('id', $savedVariantIds)
+                    ->exists();
+
+                if ($variantsWithReservations) {
+                    throw ValidationException::withMessages([
+                        'variants' => 'ترکیب‌هایی که سفارش فعال دارند قابل حذف نیستند.',
+                    ]);
                 }
 
                 $product->variants()->whereNotIn('id', $savedVariantIds)->delete();
@@ -296,6 +522,13 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
         Gate::authorize('manage-store');
 
         $product = Product::query()->with('images')->findOrFail($productId);
+
+        if ($product->variants()->where('reserved_quantity', '>', 0)->exists()) {
+            Flux::toast(variant: 'danger', text: 'محصولی که سفارش فعال دارد قابل حذف نیست.');
+
+            return;
+        }
+
         $imagePaths = $product->images->pluck('path')->all();
         $legacyImagePath = $this->storedProductImagePath($product->image_url);
         $product->delete();
@@ -361,7 +594,11 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
             'imageUploads',
             'isPublished',
         ]);
-        $this->category = 'پیراهن';
+        $this->category = Category::query()
+            ->whereDoesntHave('children')
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->value('name') ?? '';
         $this->variants = [];
         $this->existingProductImages = [];
         $this->showForm = false;
@@ -396,6 +633,90 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
         <flux:button variant="primary" wire:click="startCreating">افزودن محصول</flux:button>
     </div>
 
+    <flux:card class="space-y-5">
+        <div class="flex flex-wrap items-center justify-between gap-4">
+            <div>
+                <flux:heading size="lg">مدیریت دسته‌بندی‌ها</flux:heading>
+                <flux:text class="mt-1">دسته‌های اصلی را مرتب کن؛ چهار دسته اصلی اول در صفحه اصلی نمایش داده می‌شوند.</flux:text>
+            </div>
+            <flux:button type="button" variant="subtle" wire:click="startCreatingCategory">افزودن دسته‌بندی</flux:button>
+        </div>
+
+        @if ($showCategoryForm)
+            <form wire:submit="saveCategory" class="grid gap-3 md:grid-cols-2 xl:grid-cols-[1.4fr_1fr_180px_1fr_auto_auto] xl:items-end">
+                <div>
+                    <flux:input wire:model="categoryName" label="نام دسته‌بندی" maxlength="100" required />
+                    <flux:error name="categoryName" />
+                </div>
+                @if ($editingCategoryHasChildren)
+                    <flux:callout variant="info">این دسته، دسته اصلی است. برای جابه‌جایی آن ابتدا زیردسته‌هایش را منتقل کن.</flux:callout>
+                @else
+                    <div>
+                        <flux:select wire:model.live="parentCategoryId" label="دسته مادر">
+                            <flux:select.option value="">دسته اصلی</flux:select.option>
+                            @foreach ($this->categoryParentOptions as $parentCategory)
+                                @if ($parentCategory->id !== $editingCategoryId)
+                                    <flux:select.option value="{{ $parentCategory->id }}">{{ $parentCategory->name }}</flux:select.option>
+                                @endif
+                            @endforeach
+                        </flux:select>
+                        <flux:error name="parentCategoryId" />
+                    </div>
+                @endif
+                <div>
+                    <flux:input wire:model="categorySortOrder" label="ترتیب نمایش" type="number" min="0" max="32767" required />
+                    <flux:error name="categorySortOrder" />
+                </div>
+                <div>
+                    <flux:field>
+                        <flux:label>تصویر کارت دسته‌بندی</flux:label>
+                        <flux:input type="file" wire:model="categoryImageUpload" accept="image/jpeg,image/png,image/webp" />
+                        <flux:error name="categoryImageUpload" />
+                    </flux:field>
+                    @if ($categoryImageUpload)
+                        <img class="mt-2 h-20 w-20 rounded-md object-cover" src="{{ $categoryImageUpload->temporaryUrl() }}" alt="پیش‌نمایش تصویر دسته‌بندی">
+                    @elseif ($existingCategoryImageUrl)
+                        <img class="mt-2 h-20 w-20 rounded-md object-cover" src="{{ $existingCategoryImageUrl }}" alt="تصویر فعلی دسته‌بندی">
+                    @endif
+                </div>
+                <flux:button type="submit" variant="primary">{{ $editingCategoryId ? 'ذخیره تغییر' : 'ذخیره دسته‌بندی' }}</flux:button>
+                <flux:button type="button" variant="ghost" wire:click="cancelCategoryEditing">انصراف</flux:button>
+            </form>
+        @endif
+
+        <div class="space-y-3">
+            @forelse ($this->categories as $storeCategory)
+                <div wire:key="category-{{ $storeCategory->id }}" class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                    <div class="flex flex-wrap items-center justify-between gap-3">
+                        <div class="flex items-center gap-3">
+                            <flux:text>{{ $storeCategory->name }}</flux:text>
+                            <flux:badge>اصلی · ترتیب {{ $storeCategory->sort_order }}</flux:badge>
+                        </div>
+                        <div class="flex gap-2">
+                            <flux:button type="button" size="sm" variant="subtle" wire:click="editCategory({{ $storeCategory->id }})">ویرایش</flux:button>
+                            <flux:button type="button" size="sm" variant="danger" wire:click="deleteCategory({{ $storeCategory->id }})" wire:confirm="این دسته‌بندی حذف شود؟ اگر محصولی از آن استفاده کند، ابتدا باید محصول را به دسته دیگری منتقل کنی.">حذف</flux:button>
+                        </div>
+                    </div>
+                    @foreach ($storeCategory->children as $subcategory)
+                        <div wire:key="category-{{ $subcategory->id }}" class="mr-5 flex flex-wrap items-center justify-between gap-3 rounded-md bg-zinc-50 p-3 dark:bg-zinc-800">
+                            <div class="flex items-center gap-2">
+                                <span aria-hidden="true" class="text-zinc-400">↳</span>
+                                <flux:text>{{ $subcategory->name }}</flux:text>
+                                <flux:text class="text-xs text-zinc-500">ترتیب {{ $subcategory->sort_order }}</flux:text>
+                            </div>
+                            <div class="flex gap-2">
+                                <flux:button type="button" size="sm" variant="subtle" wire:click="editCategory({{ $subcategory->id }})">ویرایش</flux:button>
+                                <flux:button type="button" size="sm" variant="danger" wire:click="deleteCategory({{ $subcategory->id }})" wire:confirm="این زیردسته حذف شود؟ اگر محصولی از آن استفاده کند، ابتدا باید محصول را به دسته دیگری منتقل کنی.">حذف</flux:button>
+                            </div>
+                        </div>
+                    @endforeach
+                </div>
+            @empty
+                <flux:text>هنوز دسته‌بندی‌ای ثبت نشده است.</flux:text>
+            @endforelse
+        </div>
+    </flux:card>
+
     @if ($showForm)
         <flux:card class="space-y-6">
             <flux:heading size="lg">{{ $editingProductId ? 'ویرایش محصول' : 'محصول جدید' }}</flux:heading>
@@ -406,10 +727,12 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
                     <flux:input wire:model="slug" label="شناسه انگلیسی در نشانی صفحه" required />
                     <flux:error name="slug" />
                     <flux:select wire:model="category" label="دسته‌بندی">
-                        <flux:select.option value="رویه">رویه و اورشرت</flux:select.option>
-                        <flux:select.option value="بافت">بافت</flux:select.option>
-                        <flux:select.option value="پیراهن">پیراهن</flux:select.option>
-                        <flux:select.option value="شلوار">شلوار</flux:select.option>
+                        @foreach ($this->categories as $storeCategory)
+                            <flux:select.option value="{{ $storeCategory->name }}">{{ $storeCategory->name }}</flux:select.option>
+                            @foreach ($storeCategory->children as $subcategory)
+                                <flux:select.option value="{{ $subcategory->name }}">↳ {{ $subcategory->name }}</flux:select.option>
+                            @endforeach
+                        @endforeach
                     </flux:select>
                     <flux:error name="category" />
                     <flux:input wire:model="priceToman" label="قیمت (تومان)" type="number" min="1" required />

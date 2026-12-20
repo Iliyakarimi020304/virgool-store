@@ -21,6 +21,22 @@
                 @else
                     <img id="product-main-image" src="{{ $product->image_url }}" alt="{{ $product->name }}" fetchpriority="high">
                 @endif
+                <button class="product-image-expand" id="open-product-image-viewer" type="button" aria-label="نمایش تصویر محصول در اندازه تمام‌صفحه">
+                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></svg>
+                </button>
+                <dialog class="product-image-viewer" id="product-image-viewer" aria-label="نمایش تمام‌صفحه تصاویر محصول">
+                    <div class="product-image-viewer-content">
+                        <button class="product-image-viewer-close" id="close-product-image-viewer" type="button" aria-label="بستن نمایش تمام‌صفحه">×</button>
+                        @if ($product->images->count() > 1)
+                            <button class="product-image-viewer-nav product-image-viewer-previous" id="previous-product-image" type="button" aria-label="تصویر قبلی">‹</button>
+                            <button class="product-image-viewer-nav product-image-viewer-next" id="next-product-image" type="button" aria-label="تصویر بعدی">›</button>
+                        @endif
+                        <img id="product-viewer-image" src="" alt="">
+                        @if ($product->images->count() > 1)
+                            <span class="product-image-viewer-count" id="product-image-viewer-count" aria-live="polite"></span>
+                        @endif
+                    </div>
+                </dialog>
             </div>
             <div class="product-detail-copy">
                 <span class="store-eyebrow">{{ $product->category }} · ویرگول</span>
@@ -67,7 +83,7 @@
                     <button class="detail-add" id="add-to-bag" type="submit" disabled>افزودن به سبد خرید</button>
                 </form>
                 <p class="detail-feedback" id="feedback" role="status" aria-live="polite">{{ session('cart_status') ?? $errors->first('cart') }}</p>
-                <p class="detail-note">افزودن به سبد خرید موجودی را رزرو نمی‌کند؛ موجودی هنگام نهایی‌کردن سفارش دوباره بررسی می‌شود.</p>
+                <p class="detail-note">افزودن به سبد خرید موجودی را رزرو نمی‌کند؛ موجودی هنگام ثبت سفارش رزرو می‌شود.</p>
             </div>
         </section>
     </div>
@@ -76,21 +92,104 @@
 @push('scripts')
     <script>
         const mainProductImage = document.querySelector('#product-main-image');
-        document.querySelectorAll('[data-gallery-image]').forEach((button) => {
-            button.addEventListener('click', () => {
-                mainProductImage.src = button.dataset.galleryImage;
-                mainProductImage.alt = button.dataset.galleryAlt;
-                document.querySelectorAll('[data-gallery-image]').forEach((thumbnail) => {
-                    thumbnail.setAttribute('aria-pressed', String(thumbnail === button));
-                });
+        const galleryThumbnails = [...document.querySelectorAll('[data-gallery-image]')];
+        const galleryItems = galleryThumbnails.length > 0
+            ? galleryThumbnails.map((thumbnail) => ({ src: thumbnail.dataset.galleryImage, alt: thumbnail.dataset.galleryAlt }))
+            : [{ src: mainProductImage.src, alt: mainProductImage.alt }];
+        const imageViewer = document.querySelector('#product-image-viewer');
+        const viewerImage = document.querySelector('#product-viewer-image');
+        const viewerCount = document.querySelector('#product-image-viewer-count');
+        let activeImageIndex = 0;
+
+        function animateProductImage(image, direction) {
+            const animationClass = direction > 0 ? 'product-gallery-animate-next' : 'product-gallery-animate-previous';
+
+            image.classList.remove('product-gallery-animate-next', 'product-gallery-animate-previous');
+            void image.offsetWidth;
+            image.classList.add(animationClass);
+            image.addEventListener('animationend', () => image.classList.remove(animationClass), { once: true });
+        }
+
+        function showProductImage(index, requestedDirection = null) {
+            const previousImageIndex = activeImageIndex;
+            const requestedDifference = index - previousImageIndex;
+            let direction = requestedDirection ?? (Math.sign(requestedDifference) || 1);
+
+            if (requestedDirection === null && Math.abs(requestedDifference) === galleryItems.length - 1) {
+                direction *= -1;
+            }
+
+            activeImageIndex = (index + galleryItems.length) % galleryItems.length;
+            const activeImage = galleryItems[activeImageIndex];
+            mainProductImage.src = activeImage.src;
+            mainProductImage.alt = activeImage.alt;
+            viewerImage.src = activeImage.src;
+            viewerImage.alt = activeImage.alt;
+
+            if (activeImageIndex !== previousImageIndex) {
+                animateProductImage(mainProductImage, direction);
+
+                if (imageViewer.open) {
+                    animateProductImage(viewerImage, direction);
+                }
+            }
+
+            galleryThumbnails.forEach((thumbnail, thumbnailIndex) => {
+                thumbnail.setAttribute('aria-pressed', String(thumbnailIndex === activeImageIndex));
             });
+
+            if (viewerCount) {
+                viewerCount.textContent = `${new Intl.NumberFormat('fa-IR').format(activeImageIndex + 1)} / ${new Intl.NumberFormat('fa-IR').format(galleryItems.length)}`;
+            }
+        }
+
+        galleryThumbnails.forEach((thumbnail, index) => {
+            thumbnail.addEventListener('click', () => showProductImage(index));
+        });
+
+        document.querySelector('#open-product-image-viewer').addEventListener('click', () => {
+            showProductImage(activeImageIndex);
+            imageViewer.showModal();
+        });
+
+        document.querySelector('#close-product-image-viewer').addEventListener('click', () => imageViewer.close());
+        imageViewer.addEventListener('click', (event) => {
+            if (event.target === imageViewer) {
+                imageViewer.close();
+            }
+        });
+
+        document.querySelector('#previous-product-image')?.addEventListener('click', () => showProductImage(activeImageIndex - 1, -1));
+        document.querySelector('#next-product-image')?.addEventListener('click', () => showProductImage(activeImageIndex + 1, 1));
+
+        let swipeStartX = null;
+        const swipeTargets = [mainProductImage, viewerImage];
+
+        swipeTargets.forEach((image) => {
+            image.addEventListener('touchstart', (event) => {
+                swipeStartX = event.changedTouches[0]?.clientX ?? null;
+            }, { passive: true });
+
+            image.addEventListener('touchend', (event) => {
+                const swipeEndX = event.changedTouches[0]?.clientX;
+
+                if (swipeStartX === null || swipeEndX === undefined || Math.abs(swipeEndX - swipeStartX) < 45) {
+                    swipeStartX = null;
+
+                    return;
+                }
+
+                const swipeDirection = swipeEndX < swipeStartX ? 1 : -1;
+                showProductImage(activeImageIndex + swipeDirection, swipeDirection);
+                swipeStartX = null;
+            }, { passive: true });
         });
 
         const availableVariants = @js($availableVariants->map(fn ($variant) => [
             'id' => $variant->id,
             'size' => $variant->size,
             'colorName' => $variant->color_name,
-            'stockQuantity' => $variant->stock_quantity,
+            'stockQuantity' => $variant->availableStock(),
         ])->values());
         const selection = { color: '', size: '', variantId: null };
         const feedbackElement = document.querySelector('#feedback');

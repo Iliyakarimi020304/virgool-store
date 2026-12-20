@@ -1,54 +1,40 @@
-<x-layouts::auth :title="__('Reset password')">
-    <div class="flex flex-col gap-6">
-        <x-auth-header :title="__('Reset password')" :description="__('Please enter your new password below')" />
+@extends('layouts.store')
 
-        <!-- Session Status -->
-        <x-auth-session-status class="text-center" :status="session('status')" />
+@section('title', 'تعیین رمز عبور جدید | ویرگول')
 
-        <form method="POST" action="{{ route('password.update') }}" class="flex flex-col gap-6">
-            @csrf
-            <!-- Token -->
-            <input type="hidden" name="token" value="{{ request()->route('token') }}">
-
-            <!-- Email Address -->
-            <flux:input
-                name="email"
-                value="{{ request('email') }}"
-                :label="__('Email')"
-                type="email"
-                required
-                autocomplete="email"
-            />
-
-            <!-- Password -->
-            <flux:input
-                name="password"
-                :label="__('Password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                :placeholder="__('Password')"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-
-            <!-- Confirm Password -->
-            <flux:input
-                name="password_confirmation"
-                :label="__('Confirm password')"
-                type="password"
-                required
-                autocomplete="new-password"
-                :placeholder="__('Confirm password')"
-                passwordrules="{{ \Illuminate\Validation\Rules\Password::defaults()->toPasswordRulesString() }}"
-                viewable
-            />
-
-            <div class="flex items-center justify-end">
-                <flux:button type="submit" variant="primary" class="w-full" data-test="reset-password-button">
-                    {{ __('Reset password') }}
-                </flux:button>
+@section('content')
+    <section class="store-container auth-page" aria-labelledby="auth-title">
+        <div class="auth-card">
+            <div class="auth-heading">
+                <h1 id="auth-title">تعیین رمز عبور جدید</h1>
+                <p>یک رمز تازه برای حساب کاربری‌ات انتخاب کن.</p>
             </div>
-        </form>
-    </div>
-</x-layouts::auth>
+            @if (session('status'))
+                <p class="auth-status" role="status">{{ session('status') }}</p>
+            @endif
+            <form class="auth-form" method="POST" action="{{ route('password.update') }}">
+                @csrf
+                <input type="hidden" name="token" value="{{ request()->route('token') }}">
+                <div class="auth-field">
+                    <label for="email">ایمیل</label>
+                    <input id="email" name="email" type="email" value="{{ old('email', request('email')) }}" autocomplete="email" required autofocus>
+                    @error('email')
+                        <p class="auth-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="auth-field">
+                    <label for="password">رمز عبور جدید</label>
+                    <input id="password" name="password" type="password" autocomplete="new-password" required>
+                    @error('password')
+                        <p class="auth-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <div class="auth-field">
+                    <label for="password_confirmation">تکرار رمز عبور جدید</label>
+                    <input id="password_confirmation" name="password_confirmation" type="password" autocomplete="new-password" required>
+                </div>
+                <button class="auth-submit" type="submit">ذخیره رمز عبور</button>
+            </form>
+        </div>
+    </section>
+@endsection

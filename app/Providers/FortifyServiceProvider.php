@@ -4,9 +4,11 @@ namespace App\Providers;
 
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Models\User;
 use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
@@ -51,6 +53,27 @@ class FortifyServiceProvider extends ServiceProvider
     {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
         Fortify::createUsersUsing(CreateNewUser::class);
+        Fortify::authenticateUsing(function (Request $request): ?User {
+            $identifier = $request->input(Fortify::username());
+            $password = $request->input('password');
+
+            if (! is_string($identifier) || ! is_string($password)) {
+                return null;
+            }
+
+            $phone = User::normalizePhoneNumber($identifier);
+            $user = $phone === null
+                ? null
+                : User::query()->where('phone', $phone)->first();
+
+            if ($user === null && filter_var($identifier, FILTER_VALIDATE_EMAIL) !== false) {
+                $user = User::query()->where('email', Str::lower($identifier))->first();
+            }
+
+            return $user !== null && Hash::check($password, $user->password)
+                ? $user
+                : null;
+        });
     }
 
     /**
@@ -59,7 +82,6 @@ class FortifyServiceProvider extends ServiceProvider
     private function configureViews(): void
     {
         Fortify::loginView(fn () => view('pages::auth.login'));
-        Fortify::verifyEmailView(fn () => view('pages::auth.verify-email'));
         Fortify::twoFactorChallengeView(fn () => view('pages::auth.two-factor-challenge'));
         Fortify::confirmPasswordView(fn () => view('pages::auth.confirm-password'));
         Fortify::registerView(fn () => view('pages::auth.register'));
@@ -77,7 +99,10 @@ class FortifyServiceProvider extends ServiceProvider
         });
 
         RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+            $identifier = $request->input(Fortify::username());
+            $phone = is_string($identifier) ? User::normalizePhoneNumber($identifier) : null;
+            $loginIdentifier = $phone ?? Str::lower((string) $identifier);
+            $throttleKey = Str::transliterate($loginIdentifier.'|'.$request->ip());
 
             return Limit::perMinute(5)->by($throttleKey);
         });

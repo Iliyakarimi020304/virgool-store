@@ -56,12 +56,12 @@
                                 <p>{{ $product->category }} · سایز {{ $variant->size }} · {{ $variant->color_name }}</p>
                                 <p class="cart-unit-price">{{ number_format($product->price_toman) }} تومان</p>
 
-                                @if ($product->is_published && $variant->stock_quantity > 0)
+                                @if ($product->is_published && $variant->availableStock() > 0)
                                     <form class="cart-quantity-form" action="{{ route('cart.items.update', ['variantId' => $variant->id]) }}" method="POST">
                                         @csrf
                                         @method('PATCH')
                                         <label for="quantity-{{ $variant->id }}">تعداد</label>
-                                        <input id="quantity-{{ $variant->id }}" type="number" name="quantity" min="1" max="{{ $variant->stock_quantity }}" value="{{ min($item['quantity'], $variant->stock_quantity) }}" required>
+                                        <input id="quantity-{{ $variant->id }}" type="number" name="quantity" min="1" max="{{ $variant->availableStock() }}" value="{{ min($item['quantity'], $variant->availableStock()) }}" required>
                                         <button type="submit">به‌روزرسانی</button>
                                     </form>
                                     @if (! $item['isPurchasable'])

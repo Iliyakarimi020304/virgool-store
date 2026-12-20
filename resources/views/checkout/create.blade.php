@@ -53,7 +53,7 @@
                     </div>
                 </div>
                 <button class="detail-add" type="submit">ثبت سفارش</button>
-                <p class="checkout-note">درگاه پرداخت هنوز فعال نیست؛ این مرحله فقط یک سفارش پرداخت‌نشده ثبت می‌کند. هزینه ارسال پیش از پرداخت نهایی مشخص می‌شود.</p>
+                <p class="checkout-note">درگاه پرداخت هنوز فعال نیست؛ این مرحله فقط یک سفارش پرداخت‌نشده ثبت می‌کند.</p>
             </form>
 
             <aside class="checkout-summary">
@@ -77,7 +77,9 @@
                     </div>
                 @endforeach
                 <div class="checkout-total"><span>جمع کالاها</span><strong>{{ number_format($subtotal) }} تومان</strong></div>
-                <p>قیمت‌ها از فهرست فعلی محصولات خوانده شده‌اند. هزینه ارسال در این مرحله محاسبه نشده است.</p>
+                <div class="checkout-total"><span>هزینه ارسال</span><strong>{{ number_format($shippingToman) }} تومان</strong></div>
+                <div class="checkout-total"><span>مبلغ نهایی</span><strong>{{ number_format($total) }} تومان</strong></div>
+                <p>قیمت کالاها از فهرست فعلی محصولات خوانده شده‌اند. هزینه ارسال ثابت است.</p>
             </aside>
         </div>
     </div>

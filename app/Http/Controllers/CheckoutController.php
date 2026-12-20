@@ -29,6 +29,7 @@ class CheckoutController extends Controller
         }
 
         $request->session()->put('checkout_prices', $checkout['displayedPrices']);
+        $request->session()->put('checkout_shipping_toman', $checkout['shippingToman']);
         unset($checkout['displayedPrices']);
 
         return view('checkout.create', $checkout);
@@ -53,6 +54,8 @@ class CheckoutController extends Controller
 
         $cart = $this->currentCart($request);
         $displayedPrices = $request->session()->get('checkout_prices', []);
+        $displayedShippingToman = $request->session()->get('checkout_shipping_toman');
+        $currentShippingToman = (int) config('store.shipping_fee_toman', 250000);
 
         if ($cart === []) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'سبد خریدت خالی است.']);
@@ -62,10 +65,16 @@ class CheckoutController extends Controller
             return redirect()->route('checkout.create')->withErrors(['cart' => 'قیمت‌ها را دوباره بررسی کن و سفارش را ثبت کن.']);
         }
 
+        if (! is_numeric($displayedShippingToman) || (int) $displayedShippingToman !== $currentShippingToman) {
+            return redirect()->route('checkout.create')->withErrors(['cart' => 'هزینه ارسال تغییر کرده است؛ مبلغ به‌روز را بررسی و دوباره ثبت کن.']);
+        }
+
+        $shippingToman = (int) $displayedShippingToman;
+
         $variantIds = array_keys($cart);
         sort($variantIds);
 
-        $order = DB::transaction(function () use ($cart, $displayedPrices, $request, $validated, $variantIds): Order {
+        $order = DB::transaction(function () use ($cart, $displayedPrices, $shippingToman, $request, $validated, $variantIds): Order {
             $variants = ProductVariant::query()
                 ->whereIn('id', $variantIds)
                 ->orderBy('id')
@@ -94,7 +103,7 @@ class CheckoutController extends Controller
                 $variant = $variants->get($variantId);
                 $product = $variant === null ? null : $products->get($variant->product_id);
 
-                if ($variant === null || $product === null || ! $product->is_published || $quantity > $variant->stock_quantity) {
+                if ($variant === null || $product === null || ! $product->is_published || $quantity > $variant->availableStock()) {
                     throw ValidationException::withMessages([
                         'cart' => 'موجودی یا وضعیت یکی از محصولات تغییر کرده است؛ سبد خریدت را بررسی کن.',
                     ]);
@@ -131,12 +140,15 @@ class CheckoutController extends Controller
                 'shipping_address' => $validated['shipping_address'],
                 'postal_code' => $validated['postal_code'] ?? null,
                 'subtotal_toman' => $subtotal,
-                'shipping_toman' => 0,
+                'shipping_toman' => $shippingToman,
                 'discount_toman' => 0,
-                'total_toman' => $subtotal,
+                'total_toman' => $subtotal + $shippingToman,
+                'expires_at' => now()->addMinutes(15),
             ]);
 
             foreach ($lineItems as $lineItem) {
+                $lineItem['variant']->increment('reserved_quantity', $lineItem['quantity']);
+
                 $order->items()->create([
                     'product_id' => $lineItem['product']->id,
                     'product_variant_id' => $lineItem['variant']->id,
@@ -155,6 +167,7 @@ class CheckoutController extends Controller
 
         $request->session()->forget('cart');
         $request->session()->forget('checkout_prices');
+        $request->session()->forget('checkout_shipping_toman');
 
         return redirect()->route('orders.confirmation', ['orderNumber' => $order->order_number]);
     }
@@ -171,7 +184,7 @@ class CheckoutController extends Controller
 
     /**
      * @param  array<int, int>  $cart
-     * @return array{items: list<array{variant: ProductVariant, quantity: int, unitPrice: int, lineTotal: int}>, subtotal: int, displayedPrices: array<int, int>}
+     * @return array{items: list<array{variant: ProductVariant, quantity: int, unitPrice: int, lineTotal: int}>, subtotal: int, shippingToman: int, total: int, displayedPrices: array<int, int>}
      */
     private function buildCheckout(array $cart): array
     {
@@ -188,11 +201,12 @@ class CheckoutController extends Controller
         $items = [];
         $displayedPrices = [];
         $subtotal = 0;
+        $shippingToman = (int) config('store.shipping_fee_toman', 250000);
 
         foreach ($cart as $variantId => $quantity) {
             $variant = $variants->get($variantId);
 
-            if ($variant === null || ! $variant->product->is_published || $quantity > $variant->stock_quantity) {
+            if ($variant === null || ! $variant->product->is_published || $quantity > $variant->availableStock()) {
                 throw ValidationException::withMessages(['cart' => 'موجودی یا وضعیت یکی از محصولات تغییر کرده است؛ سبد خریدت را بررسی کن.']);
             }
 
@@ -211,6 +225,8 @@ class CheckoutController extends Controller
         return [
             'items' => $items,
             'subtotal' => $subtotal,
+            'shippingToman' => $shippingToman,
+            'total' => $subtotal + $shippingToman,
             'displayedPrices' => $displayedPrices,
         ];
     }

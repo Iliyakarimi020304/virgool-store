@@ -16,6 +16,17 @@
                         {{ __('Dashboard') }}
                     </flux:sidebar.item>
                 </flux:sidebar.group>
+
+                @can('manage-store')
+                    <flux:sidebar.group heading="مدیریت فروشگاه" class="grid">
+                        <flux:sidebar.item icon="shopping-bag" :href="route('admin.orders.index')" :current="request()->routeIs('admin.orders.*')" wire:navigate>
+                            سفارش‌ها
+                        </flux:sidebar.item>
+                        <flux:sidebar.item icon="archive-box" :href="route('admin.products.index')" :current="request()->routeIs('admin.products.*')" wire:navigate>
+                            محصولات
+                        </flux:sidebar.item>
+                    </flux:sidebar.group>
+                @endcan
             </flux:sidebar.nav>
 
             <flux:spacer />

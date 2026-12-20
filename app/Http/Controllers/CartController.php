@@ -39,7 +39,8 @@ class CartController extends Controller
             }
 
             $normalizedCart[$variantId] = $quantity;
-            $isPurchasable = $variant->product->is_published && $variant->stock_quantity >= $quantity && $variant->stock_quantity > 0;
+            $availableStock = $variant->availableStock();
+            $isPurchasable = $variant->product->is_published && $availableStock >= $quantity && $availableStock > 0;
             $lineTotal = $isPurchasable ? $variant->product->price_toman * $quantity : null;
 
             if ($lineTotal !== null) {
@@ -56,6 +57,7 @@ class CartController extends Controller
 
         if ($cart !== $normalizedCart) {
             $request->session()->forget('checkout_prices');
+            $request->session()->forget('checkout_shipping_toman');
         }
 
         $request->session()->put('cart', $normalizedCart);
@@ -83,7 +85,7 @@ class CartController extends Controller
 
         $variant = ProductVariant::query()->with('product')->findOrFail($validated['variant_id']);
 
-        if (! $variant->product->is_published || $variant->stock_quantity < 1) {
+        if (! $variant->product->is_published || $variant->availableStock() < 1) {
             return back()->withErrors(['cart' => 'این ترکیب در حال حاضر قابل خرید نیست.']);
         }
 
@@ -91,15 +93,16 @@ class CartController extends Controller
         $cart = is_array($cart) ? $cart : [];
         $newQuantity = (int) ($cart[$variant->id] ?? 0) + $validated['quantity'];
 
-        if ($newQuantity > $variant->stock_quantity) {
+        if ($newQuantity > $variant->availableStock()) {
             return back()->withErrors(['cart' => 'تعداد درخواستی از موجودی فعلی بیشتر است.']);
         }
 
         $cart[$variant->id] = $newQuantity;
         $request->session()->put('cart', $cart);
         $request->session()->forget('checkout_prices');
+        $request->session()->forget('checkout_shipping_toman');
 
-        return redirect()->route('cart.index')->with('cart_status', 'محصول به سبد خرید اضافه شد.');
+        return back()->with('cart_status', 'محصول به سبد خرید اضافه شد.');
     }
 
     public function update(Request $request, int $variantId): RedirectResponse
@@ -121,13 +124,14 @@ class CartController extends Controller
 
         $variant = ProductVariant::query()->with('product')->find($variantId);
 
-        if ($variant === null || ! $variant->product->is_published || $validated['quantity'] > $variant->stock_quantity) {
+        if ($variant === null || ! $variant->product->is_published || $validated['quantity'] > $variant->availableStock()) {
             return redirect()->route('cart.index')->withErrors(['cart' => 'تعداد درخواستی از موجودی فعلی بیشتر است یا محصول دیگر قابل خرید نیست.']);
         }
 
         $cart[$variantId] = (int) $validated['quantity'];
         $request->session()->put('cart', $cart);
         $request->session()->forget('checkout_prices');
+        $request->session()->forget('checkout_shipping_toman');
 
         return redirect()->route('cart.index')->with('cart_status', 'تعداد محصول به‌روزرسانی شد.');
     }
@@ -139,6 +143,7 @@ class CartController extends Controller
         unset($cart[$variantId]);
         $request->session()->put('cart', $cart);
         $request->session()->forget('checkout_prices');
+        $request->session()->forget('checkout_shipping_toman');
 
         return redirect()->route('cart.index')->with('cart_status', 'محصول از سبد خرید حذف شد.');
     }

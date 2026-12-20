@@ -16,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $color_name
  * @property string $color_hex
  * @property int $stock_quantity
+ * @property int $reserved_quantity
  */
 #[Fillable(['product_id', 'sku', 'size', 'color_name', 'color_hex', 'stock_quantity'])]
 class ProductVariant extends Model
@@ -33,6 +34,12 @@ class ProductVariant extends Model
     {
         return [
             'stock_quantity' => 'integer',
+            'reserved_quantity' => 'integer',
         ];
+    }
+
+    public function availableStock(): int
+    {
+        return max(0, $this->stock_quantity - $this->reserved_quantity);
     }
 }

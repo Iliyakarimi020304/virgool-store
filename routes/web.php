@@ -6,6 +6,7 @@ use App\Http\Controllers\ProductController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [ProductController::class, 'index'])->name('home');
+Route::get('/search/suggestions', [ProductController::class, 'suggestions'])->name('search.suggestions');
 Route::get('/products/{product:slug}', [ProductController::class, 'show'])->name('products.show');
 Route::get('/cart', [CartController::class, 'index'])->name('cart.index');
 Route::post('/cart/items', [CartController::class, 'store'])->name('cart.items.store');
@@ -17,14 +18,15 @@ Route::get('/orders/{orderNumber}/confirmation', [CheckoutController::class, 'co
     ->whereUuid('orderNumber')
     ->name('orders.confirmation');
 
-Route::middleware(['auth', 'verified', 'can:manage-store'])
+Route::middleware(['auth', 'can:manage-store'])
     ->prefix('admin')
     ->name('admin.')
     ->group(function () {
+        Route::livewire('orders', 'pages::admin.orders.index')->name('orders.index');
         Route::livewire('products', 'pages::admin.products.index')->name('products.index');
     });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth'])->group(function () {
     Route::view('dashboard', 'dashboard')->name('dashboard');
 });
 

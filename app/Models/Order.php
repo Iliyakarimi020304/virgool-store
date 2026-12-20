@@ -36,6 +36,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
     'discount_toman',
     'total_toman',
     'paid_at',
+    'expires_at',
 ])]
 class Order extends Model
 {
@@ -62,6 +63,7 @@ class Order extends Model
             'discount_toman' => 'integer',
             'total_toman' => 'integer',
             'paid_at' => 'datetime',
+            'expires_at' => 'datetime',
         ];
     }
 }

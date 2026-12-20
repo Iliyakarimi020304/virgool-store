@@ -1,31 +1,30 @@
-<x-layouts::auth :title="__('Forgot password')">
-    <div class="flex flex-col gap-6">
-        <x-auth-header :title="__('Forgot password')" :description="__('Enter your email to receive a password reset link')" />
+@extends('layouts.store')
 
-        <!-- Session Status -->
-        <x-auth-session-status class="text-center" :status="session('status')" />
+@section('title', 'بازیابی رمز عبور | ویرگول')
 
-        <form method="POST" action="{{ route('password.email') }}" class="flex flex-col gap-6">
-            @csrf
-
-            <!-- Email Address -->
-            <flux:input
-                name="email"
-                :label="__('Email address')"
-                type="email"
-                required
-                autofocus
-                placeholder="email@example.com"
-            />
-
-            <flux:button variant="primary" type="submit" class="w-full" data-test="email-password-reset-link-button">
-                {{ __('Email password reset link') }}
-            </flux:button>
-        </form>
-
-        <div class="space-x-1 rtl:space-x-reverse text-center text-sm text-zinc-400">
-            <span>{{ __('Or, return to') }}</span>
-            <flux:link :href="route('login')" wire:navigate>{{ __('log in') }}</flux:link>
+@section('content')
+    <section class="store-container auth-page" aria-labelledby="auth-title">
+        <div class="auth-card">
+            <a class="auth-home-link" href="{{ route('home') }}">بازگشت به فروشگاه</a>
+            <div class="auth-heading">
+                <h1 id="auth-title">بازیابی رمز عبور</h1>
+                <p>ایمیل حساب کاربری‌ات را وارد کن تا لینک بازنشانی رمز برایت ارسال شود.</p>
+            </div>
+            @if (session('status'))
+                <p class="auth-status" role="status">{{ session('status') }}</p>
+            @endif
+            <form class="auth-form" method="POST" action="{{ route('password.email') }}">
+                @csrf
+                <div class="auth-field">
+                    <label for="email">ایمیل</label>
+                    <input id="email" name="email" type="email" value="{{ old('email') }}" autocomplete="email" required autofocus>
+                    @error('email')
+                        <p class="auth-error">{{ $message }}</p>
+                    @enderror
+                </div>
+                <button class="auth-submit" type="submit">ارسال لینک بازیابی</button>
+            </form>
+            <p class="auth-switch"><a href="{{ route('login') }}">بازگشت به ورود</a></p>
         </div>
-    </div>
-</x-layouts::auth>
+    </section>
+@endsection

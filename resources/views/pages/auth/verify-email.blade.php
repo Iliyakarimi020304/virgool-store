@@ -1,29 +1,30 @@
-<x-layouts::auth :title="__('Email verification')">
-    <div class="mt-4 flex flex-col gap-6">
-        <flux:text class="text-center">
-            {{ __('Please verify your email address by clicking on the link we just emailed to you.') }}
-        </flux:text>
+@extends('layouts.store')
 
-        @if (session('status') == 'verification-link-sent')
-            <flux:text class="text-center font-medium !dark:text-green-400 !text-green-600">
-                {{ __('A new verification link has been sent to the email address you provided during registration.') }}
-            </flux:text>
-        @endif
+@section('title', 'تأیید ایمیل | ویرگول')
 
-        <div class="flex flex-col items-center justify-between space-y-3">
-            <form method="POST" action="{{ route('verification.send') }}">
-                @csrf
-                <flux:button type="submit" variant="primary" class="w-full">
-                    {{ __('Resend verification email') }}
-                </flux:button>
-            </form>
+@section('content')
+    <section class="store-container auth-page" aria-labelledby="auth-title">
+        <div class="auth-card">
+            <div class="auth-heading">
+                <img src="{{ asset('images/virgool-logo.jpg') }}" alt="">
+                <h1 id="auth-title">تأیید ایمیل</h1>
+                <p>برای فعال‌سازی حساب، پیوندی را که به ایمیل <strong>{{ auth()->user()->email }}</strong> فرستادیم باز کن.</p>
+            </div>
 
-            <form method="POST" action="{{ route('logout') }}">
-                @csrf
-                <flux:button variant="ghost" type="submit" class="text-sm cursor-pointer" data-test="logout-button">
-                    {{ __('Log out') }}
-                </flux:button>
-            </form>
+            @if (session('status') === 'verification-link-sent')
+                <p class="auth-status" role="status">پیوند تأیید تازه‌ای برایت ایمیل شد.</p>
+            @endif
+
+            <div class="auth-form">
+                <form method="POST" action="{{ route('verification.send') }}">
+                    @csrf
+                    <button class="auth-submit" type="submit">ارسال دوباره پیوند تأیید</button>
+                </form>
+                <form method="POST" action="{{ route('logout') }}">
+                    @csrf
+                    <button class="auth-secondary-submit" type="submit">خروج از حساب</button>
+                </form>
+            </div>
         </div>
-    </div>
-</x-layouts::auth>
+    </section>
+@endsection
