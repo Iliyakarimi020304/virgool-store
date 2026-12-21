@@ -3,6 +3,7 @@
 namespace App\Actions\Fortify;
 
 use App\Concerns\PasswordValidationRules;
+use App\Concerns\ProfileValidationRules;
 use App\Models\User;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
@@ -10,7 +11,7 @@ use Laravel\Fortify\Contracts\CreatesNewUsers;
 
 class CreateNewUser implements CreatesNewUsers
 {
-    use PasswordValidationRules;
+    use PasswordValidationRules, ProfileValidationRules;
 
     /**
      * Validate and create a newly registered user.
@@ -25,7 +26,7 @@ class CreateNewUser implements CreatesNewUsers
         $input['phone'] = $phone ?? ($input['phone'] ?? '');
 
         Validator::make($input, [
-            'name' => ['required', 'string', 'max:255'],
+            'name' => $this->nameRules(),
             'phone' => ['required', 'string', 'regex:/^09[0-9]{9}$/', Rule::unique(User::class, 'phone')],
             'password' => $this->passwordRules(),
         ], [

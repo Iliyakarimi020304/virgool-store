@@ -40,7 +40,7 @@ class CartController extends Controller
 
             $normalizedCart[$variantId] = $quantity;
             $availableStock = $variant->availableStock();
-            $isPurchasable = $variant->product->is_published && $availableStock >= $quantity && $availableStock > 0;
+            $isPurchasable = $variant->product->is_published && $availableStock >= $quantity;
             $lineTotal = $isPurchasable ? $variant->product->price_toman * $quantity : null;
 
             if ($lineTotal !== null) {
@@ -83,7 +83,10 @@ class CartController extends Controller
             'quantity.min' => 'تعداد باید دست‌کم یک عدد باشد.',
         ]);
 
-        $variant = ProductVariant::query()->with('product')->findOrFail($validated['variant_id']);
+        $variant = ProductVariant::query()
+            ->with('product')
+            ->whereKey($validated['variant_id'])
+            ->firstOrFail();
 
         if (! $variant->product->is_published || $variant->availableStock() < 1) {
             return back()->withErrors(['cart' => 'این ترکیب در حال حاضر قابل خرید نیست.']);

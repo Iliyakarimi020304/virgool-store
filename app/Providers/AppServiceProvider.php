@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\Category;
 use App\Models\User;
 use Carbon\CarbonImmutable;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -70,7 +71,7 @@ class AppServiceProvider extends ServiceProvider
 
     /**
      * @param  Collection<int, Category>  $categories
-     * @return Collection<string, Collection<int, Category>>
+     * @return Collection<string, EloquentCollection<int, Category>>
      */
     private function groupStoreCategories(Collection $categories): Collection
     {
