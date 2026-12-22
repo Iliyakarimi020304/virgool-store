@@ -21,10 +21,17 @@
                     <span>ورود / عضویت</span>
                 </a>
             @else
-                <a class="vg-account" href="{{ route('dashboard') }}">
-                    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
-                    <span>حساب کاربری</span>
-                </a>
+                <details class="vg-account-group relative">
+                    <summary class="vg-account list-none cursor-pointer" role="button" tabindex="0">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M5 21v-1a7 7 0 0 1 14 0v1"/></svg>
+                        <span>{{ auth()->user()->name ?: 'حساب کاربری' }}</span>
+                    </summary>
+                    <ul class="vg-account-menu">
+                        <li><form method="POST" action="{{ route('logout') }}" class="w-full"><button type="submit" class="w-full py-2 text-left text-sm text-neutral-700 hover:bg-neutral-100">
+                            {{ __('خروج از حساب') }}
+                        </button></form></li>
+                    </ul>
+                </details>
             @endguest
             <a class="vg-cart" href="{{ route('cart.index') }}" aria-label="سبد خرید">
                 <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/></svg>

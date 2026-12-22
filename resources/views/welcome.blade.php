@@ -27,9 +27,6 @@
                         <div class="vg-hero-actions">
                             <a class="vg-button" href="#collection">دیدن محصولات</a>
                             <a class="vg-link" href="#categories">دسته‌بندی‌ها</a>
-                            @guest
-                                <a class="vg-link vg-account-hero-link" href="{{ route('register') }}">ایجاد حساب کاربری</a>
-                            @endguest
                         </div>
                     </div>
                     <div class="vg-hero-photo">

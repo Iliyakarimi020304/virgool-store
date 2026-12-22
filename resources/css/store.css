@@ -273,6 +273,13 @@ body.storefront { background: var(--v-ivory); }
 .vg-header-actions { display: flex; align-items: center; justify-content: flex-end; gap: 10px; }
 .vg-account { min-height: 46px; padding: 0 13px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 1px solid var(--v-line); border-radius: 12px; color: var(--v-charcoal); font-size: 12px; font-weight: 700; white-space: nowrap; transition: background .2s, border-color .2s; }
 .vg-account:hover { border-color: var(--v-silver-dark); background: var(--v-ivory); }
+button.vg-account { background: transparent; color: inherit; font-family: inherit; cursor: pointer; }
+.vg-account-group { position: relative; }
+.vg-account-group[open] .vg-account-menu { display: block; }
+.vg-account-menu { display: none; position: absolute; right: 0; top: 100%; min-width: 180px; margin-top: 6px; padding: 6px; border: 1px solid var(--v-line); border-radius: 10px; background: #fff; box-shadow: 0 12px 28px #0000001a; z-index: 50; list-style: none; }
+.vg-account-menu button { width: 100%; padding: 10px 12px; text-align: right; font-size: 13px; color: var(--v-ink); background: transparent; border: 0; border-radius: 6px; cursor: pointer; }
+.vg-account-menu button:hover { background: var(--v-ivory); }
+@media (max-width: 600px) { .vg-account-group { display: none; } }
 .vg-logo { display: flex; align-items: center; gap: 11px; }
 .vg-logo img { width: 46px; height: 46px; border-radius: 50%; object-fit: cover; }
 .vg-logo strong { font-size: 27px; font-weight: 800; letter-spacing: -.03em; color: var(--v-charcoal); }
