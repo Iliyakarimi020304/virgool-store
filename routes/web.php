@@ -24,6 +24,7 @@ Route::middleware(['auth', 'can:manage-store'])
     ->group(function () {
         Route::livewire('orders', 'pages::admin.orders.index')->name('orders.index');
         Route::livewire('products', 'pages::admin.products.index')->name('products.index');
+        Route::livewire('hero-images', 'pages::admin.hero-images.index')->name('hero-images.index');
     });
 
 Route::middleware(['auth'])->group(function () {

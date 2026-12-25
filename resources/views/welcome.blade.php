@@ -16,21 +16,48 @@
         };
     @endphp
 
+    @php
+        $heroImages = HeroImage::query()
+            ->orderBy('sort_order')
+            ->get()
+            ->map(fn ($image) => [
+                'url' => $image->url,
+                'alt_text' => $image->alt_text,
+            ])->all();
+    @endphp
+
     <div class="home-page">
         <div class="store-container home-container">
-            <!-- Upgraded Hero Section -->
-            <section class="vg-hero vg-hero-upgraded" aria-labelledby="hero-title">
+            <!-- Hero Section with Slideshow -->
+            <section class="vg-hero vg-hero-slideshow" aria-labelledby="hero-title">
                 <div class="vg-hero-copy">
                     <span class="vg-comma" aria-hidden="true">،</span>
                     <h1 id="hero-title">انتخابی آرام،<br>ماندگار بپوش.</h1>
-                    <p>پوشاک مردانه با دقت در فرم، رنگ و جزئیات؛ برای استایلی که بی‌نیاز از جلب внимاش، خودش را نشان می‌دهد.</p>
+                    <p>پوشاک مردانه با دقت در فرم، رنگ و جزئیات؛ برای استایلی که بی‌نیاز از جلب_attention اش، خودش را نشان می‌دهد.</p>
                     <div class="vg-hero-actions">
                         <a class="vg-button" href="#collection">دیدن محصولات</a>
                         <a class="vg-link" href="#categories">دسته‌بندی‌ها</a>
                     </div>
                 </div>
-                <div class="vg-hero-photo">
-                    <img src="https://images.unsplash.com/photo-1617137968427-85924c800a22?auto=format&fit=crop&w=1400&q=88" alt="استایل مردانه از مجموعه ویرگول" fetchpriority="high">
+                <div class="vg-hero-photo slideshow-container">
+                    <!-- Slideshow images -->
+                    @foreach ($heroImages as $index => $image)
+                        <div class="my-slides fade">
+                            <img src="{{ $image['url'] }}" alt="{{ $image['alt_text'] ?? 'استایل مردانه از مجموعه ویرگول' }}" style="width:100%">
+                        </div>
+                    @endforeach
+
+                    <!-- Next/prev buttons -->
+                    <a class="vg-button vg-hero-nav prev" aria-label="پس slide">&#10094;</a>
+                    <a class="vg-button vg-hero-nav next" aria-label="قب slide">&#10095;</a>
+                </div>
+
+                <!-- Dots/bullets -->
+                <div style="text-align:center;position:absolute;bottom:8px;width:100%;">
+                    @php $slideCount = count($heroImages); @endphp
+                    @for ($i = 0; $i < $slideCount; $i++)
+                        <span class="dot" onclick="currentSlide({{ $i + 1 }})"></span>
+                    @endfor
                 </div>
             </section>
 
@@ -61,7 +88,7 @@
                     <h2 id="collection-title">
                         @if ($selectedCategory !== '') {{ $selectedCategory }}
                         @elseif ($searchTerm !== '') نتایج جست‌وجو برای «{{ $searchTerm }}»
-                        @else محصولات این فصل @endif
+                        @else پرفروش ترین ها @endif
                     </h2>
                     @if ($isFiltering)
                         <a class="vg-link" href="{{ route('home') }}">نمایش همه محصولات</a>
@@ -325,3 +352,41 @@
     }
 }
 </style>
+<script>
+let slideIndex = 1;
+showSlides(slideIndex);
+
+function plusSlides(n) {
+  showSlides(slideIndex += n);
+}
+
+function currentSlide(n) {
+  showSlides(slideIndex = n);
+}
+
+function showSlides(n) {
+  let i;
+  let slides = document.getElementsByClassName("my-slides");
+  let dots = document.getElementsByClassName("dot");
+  if (n > slides.length) {slideIndex = 1}
+  if (n < 1) {slideIndex = slides.length}
+  for (i = 0; i < slides.length; i++) {
+    slides[i].style.display = "none";
+  }
+  for (i = 0; i < dots.length; i++) {
+    dots[i].className = dots[i].className.replace(" active", "");
+  }
+  slides[slideIndex-1].style.display = "block";
+  dots[slideIndex-1].className += " active";
+}
+
+// Next/prev controls
+function plusSlides(n) {
+  showSlides(slideIndex += n);
+}
+
+// Thumbnail image controls
+function currentSlide(n) {
+  showSlides(slideIndex = n);
+}
+</script>
