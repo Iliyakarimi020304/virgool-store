@@ -338,12 +338,21 @@ button.vg-account { background: transparent; color: inherit; font-family: inheri
 .home-container { max-width: 1360px; }
 
 .vg-hero { margin-top: 24px; display: grid; grid-template-columns: 1fr 1.05fr; min-height: min(540px, 62vw); overflow: hidden; background: var(--v-charcoal); color: #fff; }
+.vg-hero-slideshow { position: relative; display: block; min-height: 0; aspect-ratio: 16 / 9; }
+.vg-hero-slideshow .vg-hero-photo { position: absolute; inset: 0; }
+.vg-hero-slideshow .my-slides { position: absolute; inset: 0; z-index: 0; opacity: 0; pointer-events: none; transition: opacity .55s ease; }
+.vg-hero-slideshow .my-slides.is-active { z-index: 1; opacity: 1; pointer-events: auto; }
+.vg-hero-slideshow picture { position: absolute; inset: 0; display: block; }
+.vg-hero-slide-dots { position: absolute; inset-inline: 0; bottom: 16px; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 7px; }
+.vg-hero-slide-dots .dot { width: 8px; height: 8px; padding: 0; border: 0; border-radius: 999px; background: #ffffffa6; cursor: pointer; transition: width .25s ease, background-color .25s ease; }
+.vg-hero-slide-dots .dot.active { width: 22px; background: #fff; }
+.vg-hero-slide-dots .dot:focus-visible { outline: 2px solid #fff; outline-offset: 4px; }
 .vg-hero-copy { position: relative; z-index: 2; padding: clamp(32px, 6vw, 84px); align-self: center; }
 .vg-comma { position: absolute; z-index: -1; top: -12%; inset-inline-end: -14%; color: var(--v-silver); font-size: clamp(260px, 36vw, 560px); font-weight: 800; line-height: 1; pointer-events: none; }
 .vg-hero h1 { margin: 0 0 18px; font-size: clamp(38px, 5.4vw, 72px); line-height: 1.35; font-weight: 800; }
 .vg-hero p { max-width: 430px; margin: 0; color: #d1d1d1; font-size: 15px; line-height: 2.1; }
 .vg-hero-photo { position: relative; overflow: hidden; }
-.vg-hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center 35%; }
+.vg-hero-photo img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: center; }
 .vg-hero-actions { margin-top: 30px; display: flex; align-items: center; flex-wrap: wrap; gap: 14px 26px; }
 .vg-button { min-height: 50px; padding: 0 30px; display: inline-flex; align-items: center; border-radius: 12px; background: var(--v-silver); color: var(--v-charcoal) !important; font-size: 14px; font-weight: 800; transition: background .2s; }
 .vg-button:hover { background: #dedede; }
@@ -457,11 +466,19 @@ button.vg-account { background: transparent; color: inherit; font-family: inheri
     .vg-sheet-group a.is-active { color: var(--v-charcoal); font-weight: 700; }
     .vg-hero { grid-template-columns: 1fr; }
     .vg-hero-photo { order: -1; min-height: 300px; }
+    .vg-hero-slideshow { aspect-ratio: 3 / 4; }
+    .vg-hero-slideshow .vg-hero-photo { position: absolute; inset: 0; width: auto; aspect-ratio: auto; min-height: 0; }
+    .vg-hero-slide-dots { bottom: 12px; }
     .vg-comma { top: -6%; inset-inline-end: -4%; font-size: 300px; opacity: .9; }
     .vg-facts { display: flex; overflow-x: auto; gap: 10px; padding: 16px 0; border: 0; scrollbar-width: none; }
     .vg-facts li { flex: none; max-width: 78%; padding: 12px 16px; border: 1px solid var(--v-line); border-radius: 12px; background: #fff; }
     .vg-steps ol { grid-template-columns: 1fr; }
     .vg-story { grid-template-columns: 1fr; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .vg-hero-slideshow .my-slides,
+    .vg-hero-slide-dots .dot { transition: none; }
 }
 @media (max-width: 600px) {
     .store-container { padding-right: 16px; padding-left: 16px; }

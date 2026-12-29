@@ -196,6 +196,12 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
         $oldImagePath = $category->image_path;
         $newImagePath = $this->categoryImageUpload?->store('categories', 'public');
 
+        if ($this->categoryImageUpload !== null && ! is_string($newImagePath)) {
+            $this->addError('categoryImageUpload', 'بارگذاری تصویر دسته‌بندی انجام نشد. دوباره تلاش کن.');
+
+            return;
+        }
+
         try {
             DB::transaction(function () use ($category, $oldName, $newImagePath, $validated): void {
                 $category->name = $validated['categoryName'];
@@ -672,6 +678,7 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
                         <flux:label>تصویر کارت دسته‌بندی</flux:label>
                         <flux:input type="file" wire:model="categoryImageUpload" accept="image/jpeg,image/png,image/webp" />
                         <flux:error name="categoryImageUpload" />
+                            <flux:text wire:loading wire:target="categoryImageUpload">در حال بارگذاری تصویر دسته‌بندی…</flux:text>
                     </flux:field>
                     @if ($categoryImageUpload)
                         <img class="mt-2 h-20 w-20 rounded-md object-cover" src="{{ $categoryImageUpload->temporaryUrl() }}" alt="پیش‌نمایش تصویر دسته‌بندی">
@@ -679,7 +686,7 @@ new #[Layout('layouts.app'), Title('مدیریت محصولات')] class extends
                         <img class="mt-2 h-20 w-20 rounded-md object-cover" src="{{ $existingCategoryImageUrl }}" alt="تصویر فعلی دسته‌بندی">
                     @endif
                 </div>
-                <flux:button type="submit" variant="primary">{{ $editingCategoryId ? 'ذخیره تغییر' : 'ذخیره دسته‌بندی' }}</flux:button>
+                <flux:button type="submit" variant="primary" wire:loading.attr="disabled" wire:target="categoryImageUpload">{{ $editingCategoryId ? 'ذخیره تغییر' : 'ذخیره دسته‌بندی' }}</flux:button>
                 <flux:button type="button" variant="ghost" wire:click="cancelCategoryEditing">انصراف</flux:button>
             </form>
         @endif

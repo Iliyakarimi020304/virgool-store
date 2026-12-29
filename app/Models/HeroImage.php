@@ -8,6 +8,7 @@ class HeroImage extends Model
 {
     protected $fillable = [
         'url',
+        'mobile_url',
         'alt_text',
         'sort_order',
     ];

@@ -173,12 +173,30 @@ const initializeHeaderScrollBehavior = () => {
     }, { passive: true });
 };
 
+const initializeMegaMenuHover = () => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) {
+        return;
+    }
+
+    document.querySelectorAll('.vg-mega').forEach((menu) => {
+        menu.addEventListener('pointerenter', () => {
+            menu.open = true;
+        });
+
+        menu.addEventListener('pointerleave', () => {
+            menu.open = false;
+        });
+    });
+};
+
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
         initializeStoreSearch();
         initializeHeaderScrollBehavior();
+        initializeMegaMenuHover();
     }, { once: true });
 } else {
     initializeStoreSearch();
     initializeHeaderScrollBehavior();
+    initializeMegaMenuHover();
 }

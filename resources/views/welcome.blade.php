@@ -17,11 +17,12 @@
     @endphp
 
     @php
-        $heroImages = HeroImage::query()
+        $heroImages = \App\Models\HeroImage::query()
             ->orderBy('sort_order')
             ->get()
             ->map(fn ($image) => [
                 'url' => $image->url,
+                'mobile_url' => $image->mobile_url,
                 'alt_text' => $image->alt_text,
             ])->all();
     @endphp
@@ -29,35 +30,23 @@
     <div class="home-page">
         <div class="store-container home-container">
             <!-- Hero Section with Slideshow -->
-            <section class="vg-hero vg-hero-slideshow" aria-labelledby="hero-title">
-                <div class="vg-hero-copy">
-                    <span class="vg-comma" aria-hidden="true">،</span>
-                    <h1 id="hero-title">انتخابی آرام،<br>ماندگار بپوش.</h1>
-                    <p>پوشاک مردانه با دقت در فرم، رنگ و جزئیات؛ برای استایلی که بی‌نیاز از جلب_attention اش، خودش را نشان می‌دهد.</p>
-                    <div class="vg-hero-actions">
-                        <a class="vg-button" href="#collection">دیدن محصولات</a>
-                        <a class="vg-link" href="#categories">دسته‌بندی‌ها</a>
-                    </div>
-                </div>
+            <section class="vg-hero vg-hero-slideshow" aria-label="اسلایدشو محصولات ویرگول">
                 <div class="vg-hero-photo slideshow-container">
                     <!-- Slideshow images -->
                     @foreach ($heroImages as $index => $image)
-                        <div class="my-slides fade">
-                            <img src="{{ $image['url'] }}" alt="{{ $image['alt_text'] ?? 'استایل مردانه از مجموعه ویرگول' }}" style="width:100%">
+                        <div class="my-slides {{ $index === 0 ? 'is-active' : '' }}" aria-hidden="{{ $index !== 0 ? 'true' : 'false' }}">
+                            <picture>
+                                <source media="(max-width: 850px)" srcset="{{ filled($image['mobile_url']) ? $image['mobile_url'] : $image['url'] }}">
+                                <img src="{{ $image['url'] }}" alt="{{ filled($image['alt_text']) ? $image['alt_text'] : 'استایل مردانه از مجموعه ویرگول' }}" loading="{{ $index === 0 ? 'eager' : 'lazy' }}" fetchpriority="{{ $index === 0 ? 'high' : 'auto' }}" decoding="async">
+                            </picture>
                         </div>
                     @endforeach
-
-                    <!-- Next/prev buttons -->
-                    <a class="vg-button vg-hero-nav prev" aria-label="پس slide">&#10094;</a>
-                    <a class="vg-button vg-hero-nav next" aria-label="قب slide">&#10095;</a>
-                </div>
-
-                <!-- Dots/bullets -->
-                <div style="text-align:center;position:absolute;bottom:8px;width:100%;">
-                    @php $slideCount = count($heroImages); @endphp
-                    @for ($i = 0; $i < $slideCount; $i++)
-                        <span class="dot" onclick="currentSlide({{ $i + 1 }})"></span>
-                    @endfor
+                    <!-- Dots/bullets -->
+                    <div class="hero-slide-dots" aria-label="انتخاب اسلاید">
+                        @foreach ($heroImages as $index => $image)
+                            <button class="dot {{ $index === 0 ? 'active' : '' }}" type="button" aria-label="نمایش اسلاید {{ $index + 1 }}" aria-current="{{ $index === 0 ? 'true' : 'false' }}" onclick="currentSlide({{ $index + 1 }})"></button>
+                        @endforeach
+                    </div>
                 </div>
             </section>
 
@@ -356,37 +345,28 @@
 let slideIndex = 1;
 showSlides(slideIndex);
 
-function plusSlides(n) {
-  showSlides(slideIndex += n);
-}
-
 function currentSlide(n) {
-  showSlides(slideIndex = n);
+  showSlides(n);
 }
 
 function showSlides(n) {
-  let i;
-  let slides = document.getElementsByClassName("my-slides");
-  let dots = document.getElementsByClassName("dot");
-  if (n > slides.length) {slideIndex = 1}
-  if (n < 1) {slideIndex = slides.length}
-  for (i = 0; i < slides.length; i++) {
-    slides[i].style.display = "none";
+  const slides = document.querySelectorAll(".my-slides");
+  const dots = document.querySelectorAll(".hero-slide-dots .dot");
+  if (slides.length === 0) {
+    return;
   }
-  for (i = 0; i < dots.length; i++) {
-    dots[i].className = dots[i].className.replace(" active", "");
-  }
-  slides[slideIndex-1].style.display = "block";
-  dots[slideIndex-1].className += " active";
-}
+  slideIndex = ((n - 1) % slides.length + slides.length) % slides.length + 1;
 
-// Next/prev controls
-function plusSlides(n) {
-  showSlides(slideIndex += n);
-}
+  slides.forEach((slide, index) => {
+    const isActive = index === slideIndex - 1;
+    slide.classList.toggle("is-active", isActive);
+    slide.setAttribute("aria-hidden", String(!isActive));
+  });
 
-// Thumbnail image controls
-function currentSlide(n) {
-  showSlides(slideIndex = n);
+  dots.forEach((dot, index) => {
+    const isActive = index === slideIndex - 1;
+    dot.classList.toggle("active", isActive);
+    dot.setAttribute("aria-current", String(isActive));
+  });
 }
 </script>
