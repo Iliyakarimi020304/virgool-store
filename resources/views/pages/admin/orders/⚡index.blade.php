@@ -1,9 +1,12 @@
 <?php
 
 use App\Models\Order;
+use App\Models\ProductVariant;
+use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -96,6 +99,50 @@ new #[Layout('layouts.app'), Title('مدیریت سفارش‌ها')] class exte
         $this->selectedOrderId = null;
     }
 
+    public function cancelOrder(int $orderId): void
+    {
+        Gate::authorize('manage-store');
+
+        $wasCancelled = DB::transaction(function () use ($orderId): bool {
+            $order = Order::query()->lockForUpdate()->findOrFail($orderId);
+
+            if ($order->status !== 'pending' || $order->payment_status !== 'unpaid') {
+                return false;
+            }
+
+            $items = $order->items()->orderBy('product_variant_id')->get();
+            $variantIds = $items->pluck('product_variant_id')->filter()->unique()->sort()->values();
+            $variants = ProductVariant::query()
+                ->whereIn('id', $variantIds)
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->get()
+                ->keyBy('id');
+
+            foreach ($items as $item) {
+                $variant = $item->product_variant_id === null ? null : $variants->get($item->product_variant_id);
+
+                if ($variant !== null) {
+                    $variant->decrement('reserved_quantity', min($variant->reserved_quantity, $item->quantity));
+                }
+            }
+
+            $order->update(['status' => 'cancelled']);
+
+            return true;
+        });
+
+        unset($this->orders, $this->selectedOrder);
+
+        if ($wasCancelled) {
+            Flux::toast(variant: 'success', text: 'سفارش لغو شد و موجودی رزروشده آزاد شد.');
+
+            return;
+        }
+
+        Flux::toast(variant: 'danger', text: 'فقط سفارشِ در انتظار پرداخت و پرداخت‌نشده قابل لغو است.');
+    }
+
     public function orderStatusLabel(string $status): string
     {
         return match ($status) {
@@ -137,7 +184,12 @@ new #[Layout('layouts.app'), Title('مدیریت سفارش‌ها')] class exte
                     <flux:heading size="lg">جزئیات سفارش</flux:heading>
                     <flux:text dir="ltr">{{ $this->selectedOrder->order_number }}</flux:text>
                 </div>
-                <flux:button variant="ghost" wire:click="closeOrder">بستن جزئیات</flux:button>
+                <div class="flex flex-wrap gap-2">
+                    @if ($this->selectedOrder->status === 'pending' && $this->selectedOrder->payment_status === 'unpaid')
+                        <flux:button variant="danger" wire:click="cancelOrder({{ $this->selectedOrder->id }})" wire:confirm="این سفارش لغو و موجودی رزروشده آن آزاد شود؟">لغو سفارش</flux:button>
+                    @endif
+                    <flux:button variant="ghost" wire:click="closeOrder">بستن جزئیات</flux:button>
+                </div>
             </div>
 
             <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
